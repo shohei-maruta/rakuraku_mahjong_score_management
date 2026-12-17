@@ -1,0 +1,11 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 卓コード (6文字の英小文字・数字) を知っている、ログイン済みの人だけが読み書きできる。
+    // 卓の一覧取得と削除はできない。
+    match /tables/{tableId} {
+      allow get, create, update: if request.auth != null
+                                 && tableId.matches('^[a-z0-9]{6}$');
+    }
+  }
+}

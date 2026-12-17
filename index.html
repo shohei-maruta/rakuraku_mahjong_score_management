@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>麻雀点数板</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--felt:light-dark(#0e5c41,#0a3b2b);--felt2:light-dark(#0a4a33,#062a1f);--tile:light-dark(#f8f3e4,#ebe4cf);--edge:light-dark(#cdbf98,#a99d7c);--ink:#1a1a17;--ivory:#f8f3e4;--red:#d62839;--gold:#ffd166;--mute:#6b6658;--line:rgba(0,0,0,.12);--pos:#1d7a46}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--felt);color:var(--ivory);font:16px/1.55 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+button,input,select{font:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.wrap{max-width:720px;margin:0 auto;padding:0 16px}
+.mincho{font-family:"Shippori Mincho B1",serif}
+.mute{color:var(--mute)}.pos{color:var(--pos)}.neg{color:var(--red)}
+[hidden]{display:none!important}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:0;background:var(--tile);color:var(--ink);font-weight:700}
+.btn.red{background:var(--red);color:#fff}.btn.ghost{background:transparent;color:var(--ivory);border:1.5px solid rgba(248,243,228,.55)}
+.btn.sm{min-height:40px;padding:0 12px;font-size:14px}.btn:disabled{opacity:.4;cursor:default}
+pre,.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+.top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px;padding:14px 0 8px}
+.top h1{margin:0;font-size:24px;line-height:1.1}
+.code{display:flex;align-items:center;gap:8px;font-size:13px}
+.code b{font-size:19px;letter-spacing:.1em}
+.note{background:var(--gold);color:var(--ink);border-radius:10px;padding:10px 14px;margin:6px 0 10px;font-size:15px}
+</style>
+<header class="top">
+  <h1 class="mincho">麻雀点数板</h1>
+  <div class="code" id="hdr" hidden>卓コード <b id="tcode"></b><button class="btn sm ghost" id="copy" type="button">コピー</button><button class="btn sm ghost" id="leave" type="button">卓を出る</button></div>
+</header>
+<p id="note" class="note" hidden></p>
+
+<style>
+.setup{display:grid;gap:18px;padding:4px 0 48px}
+.lead{margin:0;font-size:17px;opacity:.92}
+.card{background:var(--tile);color:var(--ink);border-radius:16px;padding:18px}
+.card h2{margin:0 0 12px;font-size:20px}
+.f{display:grid;gap:4px;margin-bottom:12px}
+.f label{font-size:13px;color:var(--mute)}
+.in{min-height:44px;border:1.5px solid var(--edge);border-radius:10px;padding:0 12px;background:#fff;color:var(--ink);font-size:16px;width:100%}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
+.recent{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center;font-size:13px}
+.rc{min-height:40px;padding:0 12px;border-radius:999px;border:1.5px solid var(--edge);background:#fff;color:var(--ink);font-size:14px}
+</style>
+<main id="setup" class="setup">
+  <p class="lead">卓を作って卓コードを伝えるだけ。誰かが記録すると、全員のスマホの点数がすぐ更新されます。</p>
+  <form class="card" id="mk">
+    <h2>新しい卓を作る</h2>
+    <div class="f"><label for="tname">卓の名前</label><input class="in" id="tname" value="金曜麻雀"></div>
+    <div class="g2">
+      <div class="f"><label for="n0">起家（東）</label><input class="in" id="n0" placeholder="Aさん"></div>
+      <div class="f"><label for="n1">南家</label><input class="in" id="n1" placeholder="Bさん"></div>
+      <div class="f"><label for="n2">西家</label><input class="in" id="n2" placeholder="Cさん"></div>
+      <div class="f"><label for="n3">北家</label><input class="in" id="n3" placeholder="Dさん"></div>
+      <div class="f"><label for="start">持ち点</label><input class="in" id="start" type="number" inputmode="numeric" step="1000" value="25000"></div>
+      <div class="f"><label for="ret">返し</label><input class="in" id="ret" type="number" inputmode="numeric" step="1000" value="30000"></div>
+      <div class="f"><label for="uma">ウマ</label><select class="in" id="uma"><option value="0,0,0,0">なし</option><option value="10,5,-5,-10">5-10</option><option value="20,10,-10,-20" selected>10-20</option><option value="30,10,-10,-30">10-30</option><option value="30,20,-20,-30">20-30</option></select></div>
+      <div class="f"><label for="kiri">切り上げ満貫</label><select class="in" id="kiri"><option value="0">なし</option><option value="1">あり</option></select></div>
+    </div>
+    <button class="btn red" style="width:100%">卓を作る</button>
+  </form>
+  <form class="card" id="jn">
+    <h2>卓コードで参加</h2>
+    <div class="f"><label for="jcode">卓コード（6文字）</label><input class="in" id="jcode" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="例 k3m9xq"></div>
+    <button class="btn red" style="width:100%">参加する</button>
+    <div id="recent" class="recent"></div>
+  </form>
+</main>
+
+<style>
+.seats{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;padding:2px 0 12px}
+.chip{min-height:40px;padding:0 14px;border-radius:999px;border:1.5px solid rgba(248,243,228,.55);background:transparent;color:inherit;font-weight:700;font-size:15px}
+.chip.on{background:var(--ivory);color:var(--ink);border-color:var(--ivory)}
+.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:". t ." "l c r" ". b .";gap:8px;background:var(--felt2);border-radius:22px;padding:12px;box-shadow:inset 0 0 0 2px rgba(0,0,0,.18),inset 0 0 50px rgba(0,0,0,.28)}
+#p-t{grid-area:t}#p-l{grid-area:l}#p-r{grid-area:r}#p-b{grid-area:b}
+.pl{background:var(--tile);color:var(--ink);border-radius:12px;padding:8px 6px 10px;text-align:center;position:relative;box-shadow:0 4px 0 var(--edge);align-self:center}
+.pl .hd{display:flex;align-items:center;justify-content:center;gap:5px}
+.pl .w{flex:none;display:inline-grid;place-items:center;width:26px;height:26px;border-radius:6px;background:var(--ink);color:var(--ivory);font-size:15px}
+.pl.oya .w{background:var(--red)}
+.pl .nm{font-weight:700;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl .sc{font-size:clamp(20px,6.2vw,30px);font-weight:700;line-height:1.15;margin-top:2px}
+.pl .df{font-size:12px;color:var(--mute)}
+.pl.me{box-shadow:0 4px 0 var(--edge),0 0 0 3px var(--gold)}
+.stick{display:block;height:9px;border-radius:5px;background:#fff;border:1px solid #bbb;margin:6px auto 0;width:72%;position:relative}
+.stick::after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:var(--red)}
+.dl{position:absolute;left:50%;top:-14px;translate:-50% 0;white-space:nowrap;padding:1px 10px;border-radius:999px;font-weight:700;font-size:15px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.25);animation:pop 3s forwards}
+.dl.p{color:var(--pos)}.dl.m{color:var(--red)}
+@keyframes pop{0%{opacity:0;transform:translateY(8px)}12%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0;transform:translateY(-10px)}}
+.ctr{grid-area:c;display:grid;place-items:center;align-content:center;text-align:center;gap:2px;padding:6px 0}
+.ctr .tn{font-size:12px;opacity:.75;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rd{font-size:clamp(26px,8vw,40px);line-height:1.05}
+.ctr .sub{font-size:13px;opacity:.9}
+.ban{margin:12px 0 0;padding:12px 14px;border-radius:12px;background:var(--gold);color:var(--ink);display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.acts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:16px 0;position:sticky;bottom:8px;z-index:5}
+.acts button{min-height:56px;border-radius:12px;border:0;background:var(--tile);color:var(--ink);font-weight:700;font-size:16px;box-shadow:0 4px 0 var(--edge)}
+.acts .hot{background:var(--red);color:#fff;box-shadow:0 4px 0 #8f1a26}
+.acts button:active{translate:0 2px;box-shadow:0 2px 0 var(--edge)}
+.res{margin-top:14px}
+.res ol{list-style:none;margin:8px 0 12px;padding:0}
+.res li{display:grid;grid-template-columns:2.2em minmax(0,1fr) auto auto;gap:10px;align-items:baseline;padding:8px 0;border-top:1px solid var(--line)}
+.res .rk{font-family:"Shippori Mincho B1",serif;font-size:20px}
+.res .pt{font-weight:700;font-size:20px;min-width:4.2em;text-align:end}
+.hist{margin-bottom:48px}
+.hist .hh{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.hist h2,.res h2,.tot h2{margin:0;font-size:18px}
+.hist ol{list-style:none;margin:8px 0 0;padding:0}
+.hist li{padding:9px 0;border-top:1px solid var(--line);font-size:15px}
+.hist .r{color:var(--mute);font-size:12px}
+.ds{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:14px}
+.tot{margin-top:14px}
+.tot table{border-collapse:collapse;width:100%;font-size:14px;margin-top:8px}
+.tot th,.tot td{padding:6px 8px;border-top:1px solid var(--line);text-align:end;white-space:nowrap}
+.tot th:first-child,.tot td:first-child{text-align:start}
+.tot td:last-child{font-weight:700}
+</style>
+<main id="game" hidden>
+  <div class="seats" id="seats"></div>
+  <section class="board" aria-label="卓">
+    <div class="pl" id="p-t"></div>
+    <div class="pl" id="p-l"></div>
+    <div class="ctr"><div class="tn" id="tn"></div><div class="rd mincho" id="rd"></div><div class="sub" id="hb"></div><div class="sub" id="kt"></div></div>
+    <div class="pl" id="p-r"></div>
+    <div class="pl" id="p-b"></div>
+  </section>
+  <div id="ban"></div>
+  <section class="card res" id="res" hidden></section>
+  <nav class="acts" id="acts">
+    <button class="hot" id="aRon" type="button">ロン</button>
+    <button class="hot" id="aTsumo" type="button">ツモ</button>
+    <button id="aDraw" type="button">流局</button>
+    <button id="aRiichi" type="button">リーチ</button>
+    <button id="aMore" type="button">その他</button>
+  </nav>
+  <section class="card tot" id="tot" hidden></section>
+  <section class="card hist">
+    <div class="hh"><h2>記録</h2><button class="btn sm" id="undoB" type="button" style="border:1.5px solid var(--edge)">1つ戻す</button></div>
+    <ol id="log"></ol>
+  </section>
+</main>
+</div>
+
+<style>
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sh{background:var(--tile);color:var(--ink);width:100%;max-width:720px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 16px 20px;box-shadow:0 -6px 30px rgba(0,0,0,.3)}
+.sh h3{margin:0 0 4px;font-size:21px}
+.lab{margin:14px 0 6px;font-size:13px;color:var(--mute)}
+.sh .chips{display:flex;flex-wrap:wrap;gap:6px}
+.sh .chip{color:var(--ink);border-color:var(--edge);background:#fff}
+.sh .chip.on{background:var(--ink);color:var(--ivory);border-color:var(--ink)}
+.sh .chip:disabled{opacity:.3}
+.sh details{margin-top:14px}.sh summary{cursor:pointer;font-size:14px;min-height:32px}
+.prev{margin:14px 0 4px;padding:10px 12px;border-radius:10px;background:#fff;font-size:15px;line-height:1.6}
+.row{display:flex;gap:8px;margin-top:12px}.row .btn{flex:1;border:1.5px solid var(--edge)}.row .btn.red{border-color:var(--red)}
+.menu{display:grid;gap:8px;margin-top:12px}.menu .btn{text-align:start;border:1.5px solid var(--edge);background:#fff}
+.mrow{display:grid;grid-template-columns:minmax(0,1fr) 52px 130px;gap:8px;align-items:center;margin-bottom:8px}
+.sgn{min-height:44px;border-radius:10px;border:1.5px solid var(--edge);background:#fff;font-weight:700;font-size:20px;color:var(--ink)}
+.sgn.m{color:var(--red)}
+.toast{position:fixed;left:50%;bottom:90px;translate:-50% 0;background:var(--ink);color:var(--ivory);padding:10px 16px;border-radius:10px;z-index:30;max-width:90vw;font-size:15px}
+</style>
+<div class="ov" id="sheet" hidden><div class="sh" role="dialog" aria-modal="true"><div id="shb"></div></div></div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script type="module">
+import {openDb} from './db.js';
+{
+const $=i=>document.getElementById(i);
+const WIND=['東','南','西','北'],NUM=['一','二','三','四'];
+const HANS=[[1,'1翻'],[2,'2翻'],[3,'3翻'],[4,'4翻'],[5,'満貫'],[6,'跳満'],[8,'倍満'],[11,'三倍満'],[13,'役満'],[26,'W役満']];
+const FUS=[20,25,30,40,50,60,70,80,90,100,110];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Number(n).toLocaleString('ja-JP');
+const sg=n=>(n>0?'+':n<0?'−':'±')+fmt(Math.abs(n));
+const sgp=n=>(n>0?'+':n<0?'−':'±')+Math.abs(n).toFixed(1);
+const c100=x=>Math.ceil(x/100)*100;
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let db=null,ref=null,unsub=null,S=null,tid=null,me=null,lastT=0,busy=false,flashD=null,flashUntil=0;
+
+function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,2800)}
+function note(m){$('note').textContent=m||'';$('note').hidden=!m}
+
+const roundName=r=>WIND[Math.floor(r/4)%4]+NUM[r%4]+'局';
+const dealer=s=>s.round%4;
+const apply=(s,d)=>s.players.forEach((p,i)=>p.score+=d[i]);
+function basic(h,f,k){if(h>=26)return 16000;if(h>=13)return 8000;if(h>=11)return 6000;if(h>=8)return 4000;if(h>=6)return 3000;if(h>=5)return 2000;let b=f*2**(h+2);if(k&&b>=1920)b=2000;return Math.min(b,2000)}
+const handLabel=(h,f)=>h>=5?HANS.find(x=>x[0]===h)[1]:`${h}翻${f}符`;
+function ranks(s){const o=[0,1,2,3].sort((a,b)=>s.players[b].score-s.players[a].score||a-b),r=[];o.forEach((i,k)=>r[i]=k+1);return r}
+function points(s){const r=ranks(s),{start,ret,uma}=s.rule,oka=(ret-start)*4/1000;return s.players.map((p,i)=>Math.round(((p.score-ret)/1000+uma[r[i]-1]+(r[i]===1?oka:0))*10)/10)}
+
+function winDeltas(s,o){
+  const d=[0,0,0,0],D=dealer(s),b=o.h?basic(o.h,o.f,s.rule.kiriage):0;
+  if(o.type==='ron'){
+    let a=o.dRon>0?o.dRon:c100(b*(o.w===D?6:4));if(!a)return null;
+    a+=s.honba*300;d[o.l]-=a;d[o.w]+=a;
+  }else{
+    for(let p=0;p<4;p++){if(p===o.w)continue;
+      let a=o.w===D?(o.dKo>0?o.dKo:c100(b*2)):p===D?(o.dOya>0?o.dOya:c100(b*2)):(o.dKo>0?o.dKo:c100(b));
+      if(!a)return null;a+=s.honba*100;d[p]-=a;d[o.w]+=a}
+  }
+  d[o.w]+=s.kyotaku*1000;return d}
+function drawDeltas(t){const d=[0,0,0,0],n=t.length;if(n>0&&n<4)for(let i=0;i<4;i++)d[i]=t.includes(i)?3000/n:-3000/(4-n);return d}
+function advance(s,renchan,honbaUp){if(renchan)s.honba++;else{s.round++;s.honba=honbaUp?s.honba+1:0}s.players.forEach(p=>p.riichi=false)}
+
+async function act(fn){
+  if(busy||!ref)return false;busy=true;
+  try{
+    const snap=await ref.get();if(!snap.exists)throw new Error('卓が見つかりません');
+    const s=structuredClone(snap.data());
+    const prev=structuredClone({players:s.players,round:s.round,honba:s.honba,kyotaku:s.kyotaku,ended:!!s.ended});
+    const r=fn(s);if(!r)return false;
+    s.log=s.log||[];s.log.push({t:Date.now(),rd:roundName(prev.round)+' '+prev.honba+'本場',text:r.text,d:r.d,prev});
+    if(s.log.length>300)s.log.shift();
+    s.updatedAt=Date.now();await ref.set(s);return true;
+  }catch(e){toast('記録できませんでした。通信状況を確認してください');return false}
+  finally{busy=false}}
+async function undo(){
+  if(busy||!ref)return false;busy=true;
+  try{const snap=await ref.get();const s=structuredClone(snap.data());const e=(s.log||[]).pop();
+    if(!e||!e.prev){toast('戻せる記録がありません');return false}
+    Object.assign(s,e.prev);s.updatedAt=Date.now();await ref.set(s);toast('「'+e.text+'」を取り消しました');return true}
+  catch(e){toast('取り消せませんでした');return false}finally{busy=false}}
+async function nextGame(){
+  if(busy||!ref)return;busy=true;
+  try{const snap=await ref.get();const s=structuredClone(snap.data());
+    (s.games=s.games||[]).push({pts:points(s),scores:s.players.map(p=>p.score),t:Date.now()});
+    s.players.forEach(p=>{p.score=s.rule.start;p.riichi=false});
+    Object.assign(s,{round:0,honba:0,kyotaku:0,ended:false,log:[],updatedAt:Date.now()});await ref.set(s)}
+  catch(e){toast('次の半荘を始められませんでした')}finally{busy=false}}
+
+/* ---------- view ---------- */
+function flash(d){flashD=d;flashUntil=Date.now()+3000;setTimeout(render,3100)}
+const delLine=(d,P)=>d.map((x,i)=>x?`<span class="${x>0?'pos':'neg'}">${esc(P[i].name)} ${sg(x)}</span>`:'').join('');
+function render(){
+  if(!S)return;
+  $('tcode').textContent=tid;$('hdr').hidden=false;
+  const P=S.players,D=dealer(S),rk=ranks(S),base=me??0,fl=Date.now()<flashUntil?flashD:null;
+  $('seats').innerHTML='<span>あなたの席</span>'+P.map((p,i)=>`<button type="button" class="chip${me===i?' on':''}" data-seat="${i}">${esc(p.name)}</button>`).join('')+`<button type="button" class="chip${me===null?' on':''}" data-seat="-1">観戦</button>`;
+  ['b','r','t','l'].forEach((pos,k)=>{const i=(base+k)%4,p=P[i],el=$('p-'+pos);
+    el.className='pl'+(i===D?' oya':'')+(i===me?' me':'');
+    const df=me!==null&&i!==me?' · 差 '+sg(p.score-P[me].score):i===me?' · あなた':'';
+    el.innerHTML=`${fl&&fl[i]?`<span class="dl ${fl[i]>0?'p':'m'}">${sg(fl[i])}</span>`:''}<div class="hd"><span class="w mincho">${WIND[(i-D+4)%4]}</span><span class="nm">${esc(p.name)}</span></div><div class="sc">${fmt(p.score)}</div><div class="df">${rk[i]}位${df}</div>${p.riichi?'<span class="stick" title="リーチ"></span>':''}`});
+  $('tn').textContent=S.name;$('rd').textContent=roundName(S.round);
+  $('hb').textContent=S.honba+'本場';$('kt').textContent='供託 '+S.kyotaku+'本';
+  const over=!S.ended&&(S.round>=8||P.some(p=>p.score<0));
+  $('ban').innerHTML=over?`<div class="ban"><span>${S.round>=8?'南四局が終わりました。':'持ち点がマイナスの人がいます。'}精算しますか？</span><button class="btn sm red" type="button" data-a="settle">精算する</button></div>`:'';
+  $('acts').hidden=!!S.ended;
+  if(S.ended){const pt=points(S),o=[0,1,2,3].sort((a,b)=>rk[a]-rk[b]);
+    $('res').innerHTML=`<h2>結果</h2><ol>${o.map(i=>`<li><span class="rk">${rk[i]}位</span><b>${esc(P[i].name)}</b><span>${fmt(P[i].score)}</span><span class="pt ${pt[i]>=0?'pos':'neg'}">${sgp(pt[i])}</span></li>`).join('')}</ol><p class="mute" style="margin:0 0 10px;font-size:13px">返し ${fmt(S.rule.ret)}・ウマ ${S.rule.uma.slice(0,2).reverse().join('-')}・オカはトップへ</p><div class="row"><button class="btn" type="button" data-a="unsettle">精算を取り消す</button><button class="btn red" type="button" data-a="next">次の半荘へ</button></div>`;
+    $('res').hidden=false}else $('res').hidden=true;
+  const G=S.games||[];
+  if(G.length){const tot=P.map((_,i)=>Math.round(G.reduce((a,g)=>a+g.pts[i],0)*10)/10);
+    $('tot').innerHTML=`<h2>通算（${G.length}半荘）</h2><div class="scroll"><table><thead><tr><th>名前</th>${G.map((_,k)=>`<th>${k+1}</th>`).join('')}<th>合計</th></tr></thead><tbody>${P.map((p,i)=>`<tr><td>${esc(p.name)}</td>${G.map(g=>`<td class="${g.pts[i]>=0?'pos':'neg'}">${sgp(g.pts[i])}</td>`).join('')}<td class="${tot[i]>=0?'pos':'neg'}">${sgp(tot[i])}</td></tr>`).join('')}</tbody></table></div>`;$('tot').hidden=false}
+  else $('tot').hidden=true;
+  const L=(S.log||[]).slice().reverse();
+  $('log').innerHTML=L.length?L.map(e=>`<li><div class="r">${esc(e.rd)}</div><div>${esc(e.text)}</div><div class="ds">${delLine(e.d||[],P)}</div></li>`).join(''):'<li class="mute">まだ記録はありません。和了や流局のたびに下のボタンで記録します。</li>';
+  $('undoB').disabled=!L.length}
+
+/* ---------- sheets ---------- */
+function sheet(html,mount){const old=$('shb'),nb=document.createElement('div');nb.id='shb';old.replaceWith(nb);nb.innerHTML=html;$('sheet').hidden=false;mount?.(nb)}
+function closeSheet(){$('sheet').hidden=true;$('shb').innerHTML=''}
+const chips=(g,items,multi)=>`<div class="chips" data-g="${g}"${multi?' data-multi':''}>${items.map(([v,l])=>`<button type="button" class="chip" data-v="${v}">${esc(l)}</button>`).join('')}</div>`;
+const pChips=(g,multi)=>chips(g,S.players.map((p,i)=>[i,p.name]),multi);
+const btns=(go='記録する')=>`<div class="row"><button class="btn" type="button" data-x>やめる</button><button class="btn red" type="button" id="go">${go}</button></div>`;
+function bindChips(root,st,on){root.addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c||c.disabled)return;const box=c.parentElement,g=box.dataset.g;if(!g)return;const v=+c.dataset.v;
+  if('multi' in box.dataset){const a=st[g],k=a.indexOf(v);k<0?a.push(v):a.splice(k,1);c.classList.toggle('on')}
+  else{st[g]=v;box.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x===c))}on()});root.addEventListener('input',on)}
+function preview(d){return delLine(d,S.players).replace(/<\/span><span/g,'</span>　<span')+(S.honba||S.kyotaku?`<br><span class="mute" style="font-size:13px">${S.honba}本場・供託${S.kyotaku}本を含む</span>`:'')}
+
+function winSheet(type){
+  const ron=type==='ron',st={w:null,l:null,h:null,f:30};
+  const num=(id,lab,ph)=>`<div class="f"><label for="${id}">${lab}</label><input class="in" id="${id}" type="number" inputmode="numeric" step="100" placeholder="${ph}"></div>`;
+  sheet(`<h3>${ron?'ロン':'ツモ'}</h3>
+    <p class="lab">和了した人</p>${pChips('w')}
+    ${ron?`<p class="lab">放銃した人</p>${pChips('l')}`:''}
+    <p class="lab">翻</p>${chips('h',HANS)}
+    <div id="fuw"><p class="lab">符</p>${chips('f',FUS.map(f=>[f,f+'符']))}</div>
+    <details><summary>点数を直接入力する</summary>${ron?num('dRon','ロンの点数（本場は自動で加算）','例 7700'):`<div class="g2">${num('dKo','子の支払い（親の和了は1人あたり）','例 1000')}${num('dOya','親の支払い','例 2000')}</div>`}</details>
+    <div class="prev" id="pv"></div>${btns()}`,root=>{
+    root.querySelector('[data-g=f] [data-v="30"]').classList.add('on');
+    const read=()=>({type,...st,dRon:+($('dRon')?.value||0),dKo:+($('dKo')?.value||0),dOya:+($('dOya')?.value||0)});
+    const ok=o=>o.w!=null&&(!ron||(o.l!=null&&o.l!==o.w));
+    const upd=()=>{
+      if(ron){if(st.l!=null&&st.l===st.w)st.l=null;root.querySelectorAll('[data-g=l] .chip').forEach(c=>{c.disabled=+c.dataset.v===st.w;if(+c.dataset.v!==st.l)c.classList.remove('on')})}
+      $('fuw').hidden=st.h>=5;
+      const o=read(),d=ok(o)?winDeltas(S,o):null;
+      $('pv').innerHTML=d?preview(d):`<span class="mute">${o.w==null?'和了した人を選んでください':ron&&o.l==null?'放銃した人を選んでください':'翻を選ぶか、点数を直接入力してください'}</span>`;
+      $('go').disabled=!d};
+    bindChips(root,st,upd);upd();
+    $('go').onclick=async()=>{const o=read();if(!ok(o))return;
+      if(await act(s=>{const d=winDeltas(s,o);if(!d)return null;const D=dealer(s),P=s.players;apply(s,d);s.kyotaku=0;
+        const hd=o.dRon||o.dKo||o.dOya?'':' '+handLabel(o.h,o.f);
+        const text=ron?`ロン ${P[o.w].name} ← ${P[o.l].name}${hd}`:`ツモ ${P[o.w].name}${hd}`;
+        advance(s,o.w===D,false);return{text,d}}))closeSheet()}})}
+
+function drawSheet(){const st={t:[]};
+  sheet(`<h3>流局</h3><p class="lab">テンパイの人（全員ノーテンなら選ばない）</p>${pChips('t',true)}<div class="prev" id="pv"></div>${btns()}`,root=>{
+    const upd=()=>{const d=drawDeltas(st.t);$('pv').innerHTML=(d.some(x=>x)?delLine(d,S.players).replace(/<\/span><span/g,'</span>　<span'):'点数の移動なし')+`<br><span class="mute" style="font-size:13px">${st.t.includes(dealer(S))?'親テンパイで連荘':'親が流れます'}・次は${S.honba+1}本場</span>`};
+    bindChips(root,st,upd);upd();
+    $('go').onclick=async()=>{const t=[...st.t];if(await act(s=>{const d=drawDeltas(t),P=s.players;apply(s,d);const text='流局 '+(t.length===4?'全員テンパイ':t.length?'テンパイ：'+t.map(i=>P[i].name).join('・'):'全員ノーテン');advance(s,t.includes(dealer(s)),true);return{text,d}}))closeSheet()}})}
+
+function riichiSheet(){const st={p:null};
+  sheet(`<h3>リーチ</h3><p class="lab">リーチした人（1,000点を供託に出します）</p>${pChips('p')}${btns()}`,root=>{
+    root.querySelectorAll('[data-g=p] .chip').forEach(c=>c.disabled=S.players[+c.dataset.v].riichi);
+    const upd=()=>$('go').disabled=st.p==null;bindChips(root,st,upd);upd();
+    $('go').onclick=async()=>{const p=st.p;if(await act(s=>{if(s.players[p].riichi)return null;const d=[0,0,0,0];d[p]=-1000;apply(s,d);s.kyotaku++;s.players[p].riichi=true;return{text:'リーチ '+s.players[p].name,d}}))closeSheet()}})}
+
+function moreSheet(){
+  sheet(`<h3>その他</h3><div class="menu">
+    <button class="btn" type="button" data-a="manual">点数を手動で移動（チョンボ・ダブロンなど）</button>
+    <button class="btn" type="button" data-a="edit">局・本場・供託を修正</button>
+    <button class="btn" type="button" data-a="names">名前を変更</button>
+    <button class="btn" type="button" data-a="undo">最後の記録を取り消す</button>
+    <button class="btn" type="button" data-a="settle">精算して終了</button></div>
+    <div class="row"><button class="btn" type="button" data-x>閉じる</button></div>`,root=>root.addEventListener('click',e=>{const a=e.target.closest('[data-a]')?.dataset.a;if(a)ACT[a]()}))}
+
+function manualSheet(){
+  sheet(`<h3>点数を手動で移動</h3><p class="mute" style="margin:0 0 12px;font-size:14px">＋/− を押して符号を切り替え、点数を入力します。局は進みません。</p>
+    ${S.players.map((p,i)=>`<div class="mrow"><label for="m${i}"><b>${esc(p.name)}</b></label><button type="button" class="sgn" data-s="${i}" aria-label="符号を切り替え">＋</button><input class="in" id="m${i}" type="number" inputmode="numeric" step="100" min="0" placeholder="0"></div>`).join('')}
+    <div class="f"><label for="mnote">メモ</label><input class="in" id="mnote" placeholder="例 チョンボ"></div><div class="prev" id="pv"></div>${btns()}`,root=>{
+    const neg=[false,false,false,false];
+    const rd=()=>[0,1,2,3].map(i=>Math.round(Math.abs(+$('m'+i).value||0))*(neg[i]?-1:1));
+    const upd=()=>{const d=rd(),sum=d.reduce((a,b)=>a+b,0);$('pv').innerHTML=(d.some(x=>x)?delLine(d,S.players).replace(/<\/span><span/g,'</span>　<span')+'<br>':'')+`<span class="mute" style="font-size:13px">合計 ${sg(sum)}${sum?'（合計が0ではありませんが、このまま記録できます）':''}</span>`;$('go').disabled=!d.some(x=>x)};
+    root.addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;const i=+b.dataset.s;neg[i]=!neg[i];b.textContent=neg[i]?'−':'＋';b.classList.toggle('m',neg[i]);upd()});
+    root.addEventListener('input',upd);upd();
+    $('go').onclick=async()=>{const d=rd(),m=$('mnote').value.trim();if(await act(s=>{apply(s,d);return{text:'手動調整'+(m?'：'+m:''),d}}))closeSheet()}})}
+
+function editSheet(){
+  const opts=Array.from({length:12},(_,r)=>`<option value="${r}"${r===S.round?' selected':''}>${roundName(r)}</option>`).join('');
+  sheet(`<h3>局・本場・供託を修正</h3><div class="f"><label for="eR">局（親は自動で決まります）</label><select class="in" id="eR">${opts}</select></div>
+    <div class="g2"><div class="f"><label for="eH">本場</label><input class="in" id="eH" type="number" inputmode="numeric" min="0" value="${S.honba}"></div><div class="f"><label for="eK">供託（本）</label><input class="in" id="eK" type="number" inputmode="numeric" min="0" value="${S.kyotaku}"></div></div>${btns('保存する')}`,()=>{
+    $('go').onclick=async()=>{const r=+$('eR').value,h=Math.max(0,+$('eH').value|0),k=Math.max(0,+$('eK').value|0);
+      if(await act(s=>{s.round=r;s.honba=h;s.kyotaku=k;return{text:`局情報を修正（${roundName(r)} ${h}本場・供託${k}本）`,d:[0,0,0,0]}}))closeSheet()}})}
+
+function nameSheet(){
+  sheet(`<h3>名前を変更</h3>${S.players.map((p,i)=>`<div class="f"><label for="r${i}">${['起家','南家','西家','北家'][i]}</label><input class="in" id="r${i}" value="${esc(p.name)}"></div>`).join('')}${btns('保存する')}`,()=>{
+    $('go').onclick=async()=>{const n=[0,1,2,3].map(i=>$('r'+i).value.trim());if(await act(s=>{s.players.forEach((p,i)=>{if(n[i])p.name=n[i]});return{text:'名前を変更',d:[0,0,0,0]}}))closeSheet()}})}
+
+function undoSheet(){
+  const e=(S.log||[]).at(-1);
+  if(!e)return sheet(`<h3>最後の記録を取り消す</h3><p>取り消せる記録がありません。</p><div class="row"><button class="btn" type="button" data-x>閉じる</button></div>`);
+  sheet(`<h3>最後の記録を取り消す</h3><div class="prev"><span class="mute" style="font-size:13px">${esc(e.rd)}</span><br>${esc(e.text)}<br>${delLine(e.d||[],S.players)}</div><p class="mute" style="font-size:14px">この記録の前の状態に戻します。全員の画面に反映されます。</p>${btns('取り消す')}`,()=>{
+    $('go').onclick=async()=>{if(await undo())closeSheet()}})}
+
+function settleSheet(){
+  const s=structuredClone(S),top=ranks(s).indexOf(1);s.players[top].score+=s.kyotaku*1000;
+  const pt=points(s),rk=ranks(s),o=[0,1,2,3].sort((a,b)=>rk[a]-rk[b]);
+  sheet(`<h3>精算して終了</h3>${S.kyotaku?`<p class="mute" style="font-size:14px;margin:0">残っている供託 ${S.kyotaku}本はトップの ${esc(S.players[top].name)} さんへ入ります。</p>`:''}
+    <div class="prev">${o.map(i=>`${rk[i]}位 <b>${esc(s.players[i].name)}</b> ${fmt(s.players[i].score)}点 → <b class="${pt[i]>=0?'pos':'neg'}">${sgp(pt[i])}</b>`).join('<br>')}</div>${btns('精算する')}`,()=>{
+    $('go').onclick=async()=>{if(await act(s=>{const d=[0,0,0,0],t=ranks(s).indexOf(1);d[t]=s.kyotaku*1000;apply(s,d);s.kyotaku=0;s.ended=true;s.players.forEach(p=>p.riichi=false);return{text:'精算して終了',d}}))closeSheet()}})}
+
+const ACT={manual:manualSheet,edit:editSheet,names:nameSheet,undo:undoSheet,settle:settleSheet,unsettle:undo,next:nextGame};
+
+/* ---------- routing ---------- */
+function addRecent(id,name){const r=ls.get('mj-recent',[]).filter(x=>x.id!==id);r.unshift({id,name});ls.set('mj-recent',r.slice(0,5))}
+function renderRecent(){const r=ls.get('mj-recent',[]);$('recent').innerHTML=r.length?'<span class="mute">最近の卓</span>'+r.map(x=>`<button type="button" class="rc" data-id="${esc(x.id)}">${esc(x.name)}（${esc(x.id)}）</button>`).join(''):''}
+function showSetup(){unsub?.();unsub=null;ref=null;S=null;tid=null;$('game').hidden=true;$('setup').hidden=false;$('hdr').hidden=true;renderRecent()}
+function openTable(id){
+  unsub?.();tid=id;S=null;lastT=0;ref=db.doc('tables/'+id);me=ls.get('mj-seat-'+id,null);
+  $('setup').hidden=true;$('game').hidden=false;$('tcode').textContent=id;$('hdr').hidden=false;note('卓を読み込んでいます…');
+  const tm=setTimeout(()=>{if(!S)note('読み込みに時間がかかっています。通信状況を確認してください。')},10000);
+  const u=ref.onSnapshot(snap=>{
+    if(!snap.exists){if(!snap.metadata?.fromCache){clearTimeout(tm);note('卓コード「'+id+'」の卓が見つかりません。コードを確かめてください。')}return}
+    clearTimeout(tm);note('');
+    const first=!S;S=snap.data();const last=(S.log||[]).at(-1);
+    if(!first&&last&&last.t>lastT&&last.d&&last.d.some(x=>x))flash(last.d);
+    lastT=last?.t||0;addRecent(id,S.name);render()},
+    err=>{clearTimeout(tm);note('卓を読み込めませんでした。通信状況を確認してください。')});
+  unsub=typeof u==='function'?u:null}
+function route(){const m=location.hash.match(/^#t-([a-z0-9]{6})$/);if(m&&db)openTable(m[1]);else showSetup()}
+function go(id){if(location.hash==='#t-'+id)route();else location.hash='t-'+id}
+
+$('mk').addEventListener('submit',async e=>{e.preventDefault();if(!db)return toast('データ共有が使えない状態です');
+  const A='abcdefghjkmnpqrstuvwxyz23456789',id=Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>A[b%A.length]).join('');
+  const start=+$('start').value||25000,ret=+$('ret').value||30000;
+  const s={name:$('tname').value.trim()||'麻雀',createdAt:Date.now(),updatedAt:Date.now(),
+    rule:{start,ret,uma:$('uma').value.split(',').map(Number),kiriage:$('kiri').value==='1'},
+    players:[0,1,2,3].map(i=>({name:$('n'+i).value.trim()||'ABCD'[i]+'さん',score:start,riichi:false})),
+    round:0,honba:0,kyotaku:0,ended:false,log:[],games:[]};
+  try{await db.doc('tables/'+id).set(s);ls.set('mj-seat-'+id,null);go(id)}catch(err){toast('卓を作れませんでした。通信状況を確認してください')}});
+$('jn').addEventListener('submit',e=>{e.preventDefault();const c=$('jcode').value.trim().toLowerCase().replace(/^t-/,'');if(!/^[a-z0-9]{6}$/.test(c))return toast('卓コードは6文字の英数字です');go(c)});
+$('recent').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(b)go(b.dataset.id)});
+$('seats').addEventListener('click',e=>{const b=e.target.closest('[data-seat]');if(!b)return;const v=+b.dataset.seat;me=v<0?null:v;ls.set('mj-seat-'+tid,me);render()});
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(tid);toast('卓コードをコピーしました')}catch(e){toast('卓コード：'+tid)}});
+$('leave').addEventListener('click',()=>{history.replaceState?.(null,'',location.pathname+location.search);location.hash='';showSetup()});
+$('aRon').onclick=()=>S&&winSheet('ron');$('aTsumo').onclick=()=>S&&winSheet('tsumo');
+$('aDraw').onclick=()=>S&&drawSheet();$('aRiichi').onclick=()=>S&&riichiSheet();$('aMore').onclick=()=>S&&moreSheet();
+$('undoB').onclick=()=>S&&undoSheet();
+$('game').addEventListener('click',e=>{const a=e.target.closest('#ban [data-a],#res [data-a]')?.dataset.a;if(a&&S)ACT[a]()});
+$('sheet').addEventListener('click',e=>{if(e.target.id==='sheet'||e.target.closest('[data-x]'))closeSheet()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('sheet').hidden)closeSheet()});
+addEventListener('hashchange',route);
+
+renderRecent();
+(async()=>{note('接続しています…');const to=setTimeout(()=>note('接続に時間がかかっています…'),10000);
+  let why='';try{db=await openDb()}catch(e){db=null;why=e?.message||''}
+  clearTimeout(to);
+  if(!db){note(why==='config'?'firebase-config.js に Firebase の設定値を入れてください（README を参照）。':'サーバに接続できませんでした。通信状況を確認して、ページを再読み込みしてください。');return}
+  note('');route()})();
+}
+</script>
+</body>
+</html>
